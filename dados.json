@@ -1,5 +1,5 @@
 {
- "atualizado_em": "01/12/2026 00:05 (Brasília)",
+ "atualizado_em": "22/12/2026 16:42 (Brasília)",
  "horario": {
   "1": [
    [
@@ -41,24 +41,27 @@
  },
  "especiais": [
   {
-   "data": "2026-10-12",
-   "fechado": true
-  },
-  {
-   "data": "2026-11-02",
-   "fechado": true
-  },
-  {
-   "data": "2026-11-20",
-   "fechado": true
+   "data": "2026-12-24",
+   "abre": "09:00",
+   "fecha": "16:00"
   },
   {
    "data": "2026-12-25",
    "fechado": true
   },
   {
+   "data": "2026-12-31",
+   "abre": "09:00",
+   "fecha": "14:00"
+  },
+  {
    "data": "2027-01-01",
    "fechado": true
+  },
+  {
+   "data": "2027-01-02",
+   "fechado": true,
+   "feriado": false
   }
  ],
  "nota": 4.7,

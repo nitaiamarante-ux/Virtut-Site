@@ -111,7 +111,7 @@
   function faixasDoDia(data, dow, horario, especiais) {
     var esp = (especiais || []).filter(function (e) { return e.data === data; })[0];
     if (esp) {
-      if (esp.fechado) return { faixas: [], feriado: true };
+      if (esp.fechado) return { faixas: [], feriado: esp.feriado !== false };
       if (esp.abre && esp.fecha) return { faixas: [[esp.abre, esp.fecha]], feriado: false };
     }
     return { faixas: (horario && horario[dow]) || [], feriado: false };
