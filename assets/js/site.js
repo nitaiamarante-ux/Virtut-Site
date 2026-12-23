@@ -72,6 +72,8 @@
     if (src === "gbp") return " (vi no Google)";
     if (src.indexOf("anuncio-") === 0) return " (vi no anúncio)";
     if (src === "instagram") return " (vi no Instagram)";
+    if (src === "busca-google") return " (vi na busca do Google)";   // 23/12/2026: quem chega do Google sem ?src=
+    if (src === "ia-chatgpt") return " (vi no ChatGPT)";             // 23/12/2026: utm_source=chatgpt.com ou referrer chatgpt.com
     return "";
   }
 
@@ -184,6 +186,18 @@
     return (+ratio >= 0.5) || (+vh > 0 && +interAltura >= 0.5 * +vh);
   }
 
+  function msgDoBlocoVisivel(blocos, vh) {
+    var melhor = null, maior = 0;
+    (blocos || []).forEach(function (b) {
+      var vis = Math.min(+b.base, +vh) - Math.max(+b.topo, 0);
+      if (vis > maior && b.msg) { maior = vis; melhor = b.msg; }
+    });
+    return melhor;
+  }
+  function lugarDoToque(naBarra, noTopo) {
+    return naBarra ? "barra" : (noTopo ? "topo" : "corpo");
+  }
+
   function saneiaKw(v) {
     v = String(v == null ? "" : v);
     if (/^\s*\{[^}]*\}\s*$/.test(v)) return ""; // modelo não preenchido pelo Google ({keyword})
@@ -226,11 +240,23 @@
     return out;
   }
 
+  function caminhoCurto(p) {
+    return String(p || "").split(/[?#]/)[0].slice(0, 120);
+  }
+  function referrerCurto(url) {
+    var h = hostDe(url);
+    if (!h) return "";
+    var m = String(url).match(/^[a-z][a-z0-9+.-]*:\/\/[^\/?#]+([^?#]*)/i);
+    return (h + (m ? m[1] : "")).slice(0, 120);
+  }
+
   var puras = {
+    caminhoCurto: caminhoCurto, referrerCurto: referrerCurto,
     saneiaKw: saneiaKw, saneiaMt: saneiaMt, saneiaDev: saneiaDev, saneiaLoc: saneiaLoc,
     anuncioDe: anuncioDe, camposAnuncio: camposAnuncio,
     pctRolagem: pctRolagem, marcosAlcancados: marcosAlcancados, blocoVisto: blocoVisto,
     origemDe: origemDe, marcaOrigem: marcaOrigem, linkWhatsApp: linkWhatsApp,
+    msgDoBlocoVisivel: msgDoBlocoVisivel, lugarDoToque: lugarDoToque,
     estadoLoja: estadoLoja, mensagemAviso: mensagemAviso, raizDe: raizDe,
     agoraSP: agoraSP, HORARIO_PADRAO: HORARIO_PADRAO, sanitiza: sanitiza
   };
@@ -309,7 +335,24 @@
 
     Array.prototype.forEach.call(document.querySelectorAll("a[data-wa]"), function (a) {
       a.setAttribute("href", linkWhatsApp(CFG.whatsapp, a.getAttribute("data-wa"), SRC));
-      a.addEventListener("click", function () { track(a.getAttribute("data-evento") || "vt_whatsapp"); });
+      var naBarra = !!(a.closest && a.closest(".barra-wa")), noTopo = !!(a.closest && a.closest("header"));
+      a.addEventListener("click", function () {
+        if (naBarra) {
+          try {
+            var blocos = [];
+            Array.prototype.forEach.call(document.querySelectorAll("main a[data-wa][data-assunto]"), function (b) {
+              var bl = b.closest("[id]");
+              if (!bl) return;
+              var r = bl.getBoundingClientRect();
+              blocos.push({ topo: r.top, base: r.bottom, msg: b.getAttribute("data-wa") });
+            });
+            var m = msgDoBlocoVisivel(blocos, root.innerHeight || 0);
+            if (m) a.setAttribute("href", linkWhatsApp(CFG.whatsapp, m, SRC));
+          } catch (e) {}
+        }
+        var tp = a.getAttribute("data-evento") || "vt_whatsapp";
+        track(tp, tp === "vt_whatsapp" ? { lugar: lugarDoToque(naBarra, noTopo) } : undefined);
+      });
     });
     [["a[data-rota]", "vt_rota"], ["a[data-instagram]", "vt_instagram"], ["a[data-avaliar]", "vt_avaliar"]]
       .forEach(function (par) {
@@ -375,7 +418,11 @@
       });
     });
 
-    track("vt_visita");
+    var extra404 = null;
+    if (document.body && document.body.dataset && document.body.dataset.pagina === "404") {
+      extra404 = { pathname: caminhoCurto(location.pathname), referrer: referrerCurto(document.referrer) };
+    }
+    track("vt_visita", extra404);
 
     var enviados = [];
     var rolando = false;
@@ -398,14 +445,14 @@
     root.addEventListener("scroll", aoRolar, { passive: true });
 
     if (root.IntersectionObserver) {
-      var secoes = document.querySelectorAll("main section[id]");
+      var secoes = document.querySelectorAll("main section[id], main [data-secao]");
       if (secoes.length) {
         var vistos = {};
         var limiares = [];
         for (var q = 0; q <= 20; q++) limiares.push(q / 20);
         var obs = new root.IntersectionObserver(function (entradas) {
           entradas.forEach(function (en) {
-            var id = en.target.id;
+            var id = en.target.getAttribute("data-secao") || en.target.id;
             if (!id || vistos[id]) return;
             if (blocoVisto(en.intersectionRatio, en.intersectionRect ? en.intersectionRect.height : 0, root.innerHeight || 0)) {
               vistos[id] = true;
