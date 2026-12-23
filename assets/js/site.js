@@ -250,7 +250,23 @@
     return (h + (m ? m[1] : "")).slice(0, 120);
   }
 
+  function secaoEmVista(secoes, vh) {
+    var melhor = "", maior = 0;
+    (secoes || []).forEach(function (s) {
+      var vis = Math.min(+s.base, +vh) - Math.max(+s.topo, 0);
+      if (vis > maior && s.nome) { maior = vis; melhor = s.nome; }
+    });
+    return sanitiza(melhor);
+  }
+  function veioDe(anterior, pagina, referrer, host) {
+    var a = sanitiza(anterior);
+    if (!a || a === sanitiza(pagina)) return "";
+    var h = hostDe(referrer);
+    return h && h === String(host || "").toLowerCase() ? a : "";
+  }
+
   var puras = {
+    secaoEmVista: secaoEmVista, veioDe: veioDe,
     caminhoCurto: caminhoCurto, referrerCurto: referrerCurto,
     saneiaKw: saneiaKw, saneiaMt: saneiaMt, saneiaDev: saneiaDev, saneiaLoc: saneiaLoc,
     anuncioDe: anuncioDe, camposAnuncio: camposAnuncio,
@@ -325,6 +341,36 @@
   }
   VT.track = track;
 
+  function funilLigado() { return !!(CFG.medicao && CFG.medicao.funil === true); }
+  function paginaAtual() { return (document.body && document.body.dataset && document.body.dataset.pagina) || ""; }
+  function secoesDaPagina() {
+    var out = [];
+    Array.prototype.forEach.call(document.querySelectorAll("main section[id], main [data-secao]"), function (el) {
+      var r = el.getBoundingClientRect();
+      out.push({ nome: el.getAttribute("data-secao") || el.id, topo: r.top, base: r.bottom });
+    });
+    return out;
+  }
+  function secaoEmVistaAgora() { return secaoEmVista(secoesDaPagina(), root.innerHeight || 0); }
+  function secaoDoBotao(a) {
+    if (a.closest && a.closest(".barra-wa")) return secaoEmVistaAgora();
+    var s = a.closest && (a.closest("[data-secao]") || a.closest("main section[id]"));
+    if (s) return sanitiza(s.getAttribute("data-secao") || s.id);
+    if (a.closest && a.closest("header")) return "cabecalho";
+    if (a.closest && a.closest("footer")) return "rodape";
+    return "";
+  }
+  function extraToque(a, extra) {
+    if (!funilLigado()) return extra;
+    var sc = "";
+    try { sc = secaoDoBotao(a); } catch (e) {}
+    if (!sc) return extra;
+    var o = {};
+    if (extra) for (var k2 in extra) o[k2] = extra[k2];
+    o.secao = sc;
+    return o;
+  }
+
 
   function iniciar() {
     var raiz = VT.raiz();
@@ -351,13 +397,15 @@
           } catch (e) {}
         }
         var tp = a.getAttribute("data-evento") || "vt_whatsapp";
-        track(tp, tp === "vt_whatsapp" ? { lugar: lugarDoToque(naBarra, noTopo) } : undefined);
+        track(tp, extraToque(a, tp === "vt_whatsapp" ? { lugar: lugarDoToque(naBarra, noTopo) } : undefined));
       });
     });
-    [["a[data-rota]", "vt_rota"], ["a[data-instagram]", "vt_instagram"], ["a[data-avaliar]", "vt_avaliar"]]
+    var paresToque = [["a[data-rota]", "vt_rota"], ["a[data-instagram]", "vt_instagram"], ["a[data-avaliar]", "vt_avaliar"]];
+    if (funilLigado()) paresToque.push(["a[data-telefone]", "vt_telefone"]);
+    paresToque
       .forEach(function (par) {
         Array.prototype.forEach.call(document.querySelectorAll(par[0]), function (a) {
-          a.addEventListener("click", function () { track(par[1]); });
+          a.addEventListener("click", function () { track(par[1], extraToque(a, undefined)); });
         });
       });
 
@@ -422,7 +470,32 @@
     if (document.body && document.body.dataset && document.body.dataset.pagina === "404") {
       extra404 = { pathname: caminhoCurto(location.pathname), referrer: referrerCurto(document.referrer) };
     }
-    track("vt_visita", extra404);
+    var extraVisita = extra404;
+    if (funilLigado()) {
+      var pg = paginaAtual();
+      var v = veioDe(guardado("vt_pag_ant", "sessionStorage"), pg, document.referrer, location.hostname);
+      var primeira = guardado("vt_entrou", "sessionStorage") !== "1";
+      guarda("vt_pag_ant", pg, "sessionStorage");
+      guarda("vt_entrou", "1", "sessionStorage");
+      extraVisita = extraVisita || {};
+      if (v) extraVisita.veio = v;
+      if (primeira) extraVisita.entrada = 1;
+      if (!v && !primeira) extraVisita = extra404;
+    }
+    track("vt_visita", extraVisita);
+
+    if (funilLigado()) {
+      var saiu = false;
+      var aoSair = function () {
+        if (saiu) return;
+        saiu = true;
+        var sc = "";
+        try { sc = secaoEmVistaAgora(); } catch (e) {}
+        track("vt_saida", sc ? { secao: sc } : undefined);
+      };
+      root.addEventListener("pagehide", aoSair);
+      document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") aoSair(); });
+    }
 
     var enviados = [];
     var rolando = false;

@@ -383,3 +383,15 @@ html.js-fade [data-fade].vista{opacity:1}
   .dir-hero-b2 .acoes .acao-txt strong,.dir-hero-b2 .acoes .acao-txt > span{white-space:nowrap}
   .dir-hero-b2 .acoes .acao-seta{display:none}
 }
+
+
+.atalhos{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:14px 0 18px}
+.atalhos-rot{width:100%;font-size:.8125rem;letter-spacing:.04em;text-transform:uppercase;opacity:.75}
+.atalhos a{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border:1.5px solid #924A55;border-radius:999px;
+  color:#924A55;background:#FFFFFF;font-weight:600;font-size:1rem;text-decoration:none}
+@media (max-width:767px){
+  .b2-foto{max-height:min(300px,30svh)!important}
+  .b2-texto{padding-top:16px!important}
+  .dir-hero-b2 .chamada{font-size:1.375rem}
+}
+@media (min-width:768px){.atalhos a{background:transparent;border-color:#FFFFFF;color:#FFFFFF}.atalhos-rot{color:#FFFFFF}}
